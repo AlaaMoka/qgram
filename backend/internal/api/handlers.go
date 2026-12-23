@@ -51,6 +51,7 @@ func (s *Server) handleWSInbound(userID string, ev hub.IncomingEvent) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
+	mux.HandleFunc("/api/db/stats", s.handleDBStats)
 	mux.HandleFunc("/api/bootstrap", s.handleBootstrap)
 	mux.HandleFunc("/api/chats", s.handleChats)
 	mux.HandleFunc("/api/chats/", s.handleChatSubroutes)
@@ -91,10 +92,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"service":           "qgram-backend",
 		"go_crypto_mlkem":   "FIPS 203 (ML-KEM-768 / ML-KEM-1024)",
 		"connected_clients": s.Hub.ConnectedCount(),
+		"db":                s.Store.DBStats(),
 		"pts":               pts,
 		"seq":               seq,
 		"timestamp":         time.Now().UnixMilli(),
 	})
+}
+
+func (s *Server) handleDBStats(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.Store.DBStats())
 }
 
 func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {

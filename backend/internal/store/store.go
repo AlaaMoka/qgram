@@ -11,6 +11,7 @@ import (
 	"time"
 
 	qcrypto "qgram/backend/internal/crypto"
+	"qgram/backend/internal/db"
 )
 
 // User represents a QGram account with classical + post-quantum public keys.
@@ -138,6 +139,7 @@ type Snapshot struct {
 type Store struct {
 	mu          sync.RWMutex
 	snapshotDir string
+	db          *db.Database
 	Users       map[string]*User
 	PrivKeys    map[string]*qcrypto.PrivateKeyBundle
 	Chats       map[string]*Chat
@@ -487,6 +489,7 @@ func (s *Store) AddMessage(m *Message) (*Message, error) {
 	if m.SenderID != "me" {
 		chat.UnreadCount++
 	}
+	s.upsertMessageSQL(m)
 	_ = s.saveLocked()
 	cp := *m
 	return &cp, nil
@@ -518,6 +521,7 @@ func (s *Store) ToggleReaction(chatID, msgID, emoji string) (*Message, error) {
 			if !found {
 				m.Reactions = append(m.Reactions, Reaction{Emoji: emoji, Count: 1, Me: true})
 			}
+			s.upsertMessageSQL(m)
 			_ = s.saveLocked()
 			cp := *m
 			return &cp, nil
@@ -540,6 +544,7 @@ func (s *Store) EditMessage(chatID, msgID, newText string) (*Message, error) {
 					c.LastMessage = newText
 				}
 			}
+			s.upsertMessageSQL(m)
 			_ = s.saveLocked()
 			cp := *m
 			return &cp, nil
@@ -566,6 +571,7 @@ func (s *Store) DeleteMessage(chatID, msgID string) error {
 					c.LastMessage = ""
 				}
 			}
+			s.deleteMessageSQL(msgID)
 			_ = s.saveLocked()
 			return nil
 		}
@@ -592,6 +598,7 @@ func (s *Store) SetChatCryptoTier(chatID string, tier qcrypto.Tier, burnSeconds 
 	if (tier == qcrypto.TierPostQuantum || tier == qcrypto.TierPhantomVault) && !hasQuantum {
 		c.Folders = append(c.Folders, "quantum")
 	}
+	s.updateChatCryptoSQL(c)
 	_ = s.saveLocked()
 	cp := *c
 	return &cp, nil
