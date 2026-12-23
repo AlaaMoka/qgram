@@ -1,0 +1,133 @@
+name: QGram CI & Multi-Platform Builds
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Go 1.24 Backend (Test & Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Run crypto & sync tests
+        run: go test -v ./...
+      - name: Build Linux server binary
+        run: go build -o qgram-server-linux-amd64 ./cmd/server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-backend-linux
+          path: backend/qgram-server-linux-amd64
+
+  flutter-test-and-web:
+    name: Flutter Test & Web Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build web --release --no-tree-shake-icons
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-web-build
+          path: app/build/web
+
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build apk --release --no-tree-shake-icons
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-android-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  linux-desktop:
+    name: Build Linux Desktop
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux desktop build deps
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build linux --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-linux-desktop
+          path: app/build/linux/x64/release/bundle
+
+  windows-desktop:
+    name: Build Windows Desktop
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-windows-desktop
+          path: app/build/windows/x64/runner/Release
+
+  macos-and-ios:
+    name: Build macOS & Unsigned iOS
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Build macOS desktop app
+        run: flutter build macos --release
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-macos-app
+          path: app/build/macos/Build/Products/Release/*.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-ios-unsigned
+          path: app/build/ios/iphoneos/Runner.app

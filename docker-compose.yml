@@ -1,0 +1,25 @@
+services:
+  backend:
+    image: golang:1.24-alpine
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+      - qgram_data:/app/data
+    command: sh -c "go run ./cmd/server"
+    environment:
+      - PORT=8080
+      - DATA_DIR=/app/data
+    ports:
+      - "8080:8080"
+
+  web:
+    image: nginx:alpine
+    volumes:
+      - ./app/build/web:/usr/share/nginx/html:ro
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  qgram_data:

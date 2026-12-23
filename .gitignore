@@ -1,0 +1,17 @@
+# Flutter / Dart
+app/.dart_tool/
+app/.flutter-plugins*
+app/.packages
+app/build/
+app/.idea/
+app/pubspec.lock
+
+# Go backend binaries & runtime snapshots
+backend/qgram-server
+backend/data/
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
